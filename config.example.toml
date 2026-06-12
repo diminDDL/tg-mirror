@@ -1,0 +1,5 @@
+[[channels]]
+id = -1001234567890
+name = "My Channel"
+# Optional. Relative to ARCHIVE_ROOT. If omitted, the folder becomes "my-channel".
+# path = "custom-folder-name"

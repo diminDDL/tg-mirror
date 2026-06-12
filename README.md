@@ -1,25 +1,81 @@
 # tg-mirror
-A tool for mirroring channels/chats from telegram using a bot account and keeping them up to date on a shedule.
+
+`tg-mirror` keeps an export-like backup of new Telegram channel posts using a bot account.
+
+Important limitation: Telegram bots cannot read old channel history. Create the initial historical export yourself with Telegram Desktop, keep that export untouched, and use this bot to archive new posts into a separate folder from the point where the bot is added to the channel.
+
+## What It Writes
+
+For each configured channel, the bot creates one archive folder under `ARCHIVE_ROOT`.
+
+Each channel archive contains:
+
+- `result.json` as the canonical Telegram-export-like data.
+- `messages.html` as a browseable static HTML view regenerated from `result.json`.
+- Media folders such as `photos/`, `video_files/`, `files/`, and `stickers/`.
+
+The channel folder is resolved from `config.toml`:
+
+- `path` wins when explicitly configured.
+- Otherwise the configured channel `name` is normalized to lowercase kebab-case.
+- Empty normalized names fall back to `channel-<id>`.
 
 ## Setup
-1. Initialize a virtual environment and install the dependencies:
+
+1. Create a virtual environment and install dependencies:
+
 ```bash
 python3 -m venv venv
-source venv/bin/activate # Or venv/bin/activate.fish if you're a based fish user
+source venv/bin/activate
 pip install -r requirements.txt
 ```
-2. Obtain a bot token and place it into a `.env` file created from the `.env.example` template:
+
+2. Create the environment file:
+
 ```bash
 cp .env.example .env
-nano .env # Edit the environment variables, make sure to add a BOT_TOKEN and save the file
+nano .env
 ```
 
-3. Run the script:
+Set `BOT_TOKEN` to the token from BotFather. `ARCHIVE_ROOT` is optional and defaults to `./archive`.
+
+3. Create the channel config:
+
 ```bash
-# source the environment variables first
+cp config.example.toml config.toml
+nano config.toml
+```
+
+Example:
+
+```toml
+[[channels]]
+id = -1001234567890
+name = "Meme Channel!"
+
+[[channels]]
+id = -1009876543210
+name = "Another Channel"
+path = "manually-chosen-folder"
+```
+
+Channel IDs must match the channel IDs Telegram sends to the bot. Add the bot to the channel first, then use Telegram logs or a temporary debug run if you need to discover the ID.
+
+4. Run the bot:
+
+```bash
 source .env
-# Run the main script
 python main.py
 ```
 
-4. Open the telegram bot and send the `/start` command to it. And you will be guided through the setup process.
+## Supported MVP Content
+
+The bot archives text, captions, photos, videos, animations/GIFs, documents, stickers, forwards when Telegram exposes the metadata, replies, edits, and media group IDs. Unsupported message features should still appear as a message entry in `result.json` and `messages.html` instead of stopping the archive.
+
+## Development
+
+Run the offline test suite with:
+
+```bash
+python -m unittest discover -s tests
+```

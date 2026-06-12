@@ -220,5 +220,16 @@ __marimo__/
 # dotenv
 .env
 
+# dotfiles in general
+.*
+!.gitignore
+!.gitkeep
+
 # Config files
 config.toml
+
+# Archive folder
+archive/*
+
+# Testing stuff
+tests/*
