@@ -3,7 +3,7 @@ services:
     container_name: tg-mirror
     build: .
     user: "${UID:-1000}:${GID:-1000}"
-    restart: unless-stopped
+    restart: on-failure:5
     read_only: true
     cap_drop:
       - ALL

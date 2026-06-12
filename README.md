@@ -59,7 +59,11 @@ name = "Another Channel"
 path = "manually-chosen-folder"
 ```
 
+TOML strings must be quoted. Use `name = "My Channel"`, not `name = My Channel`.
+
 Channel IDs must match the channel IDs Telegram sends to the bot. Add the bot to the channel first, then use Telegram logs or a temporary debug run if you need to discover the ID.
+
+If a channel post arrives from a channel that is not in `config.toml`, the bot logs the observed `id`, title, and a copy-pasteable `[[channels]]` snippet. This is useful when you intentionally start with a placeholder ID to discover the real one.
 
 4. Run the bot:
 
