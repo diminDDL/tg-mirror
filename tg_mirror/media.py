@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 import re
 from typing import Any
@@ -13,8 +14,15 @@ MEDIA_DIRS = {
     "sticker": "stickers",
 }
 
+DEFAULT_MAX_FILE_NAME_LENGTH = 160
 
-async def download_message_media(bot: Any, message: Any, archive_root: Path) -> dict[str, Any]:
+
+async def download_message_media(
+    bot: Any,
+    message: Any,
+    archive_root: Path,
+    max_media_bytes: int | None = None,
+) -> dict[str, Any]:
     media = _pick_media(message)
     if media is None:
         return {}
@@ -24,16 +32,37 @@ async def download_message_media(bot: Any, message: Any, archive_root: Path) -> 
     if not file_id:
         return {}
 
+    file_size = getattr(item, "file_size", None)
+    if (
+        max_media_bytes is not None
+        and max_media_bytes > 0
+        and file_size is not None
+        and int(file_size) > max_media_bytes
+    ):
+        return {
+            "media_type": kind,
+            "media_download_skipped": "file_too_large",
+            "file_size": int(file_size),
+            "max_media_bytes": max_media_bytes,
+        }
+
     file_name = _media_file_name(kind, item, message)
     relative_path = Path(MEDIA_DIRS[kind]) / file_name
     destination = archive_root / relative_path
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    telegram_file = await bot.get_file(file_id)
-    await bot.download_file(telegram_file.file_path, destination)
-
     result: dict[str, Any] = {}
     _add_media_json(result, kind, item, relative_path)
+    try:
+        telegram_file = await bot.get_file(file_id)
+        await bot.download_file(telegram_file.file_path, destination)
+    except Exception as exc:
+        logging.warning("Failed to download %s for message %s: %s", kind, message.message_id, exc)
+        result.pop("photo", None)
+        result.pop("file", None)
+        result["media_download_skipped"] = "download_failed"
+        return result
+
     await _download_thumbnail(bot, item, archive_root, relative_path, result)
     return result
 
@@ -52,7 +81,7 @@ def _pick_media(message: Any) -> tuple[str, Any] | None:
 def _media_file_name(kind: str, item: Any, message: Any) -> str:
     stamp = message.date.strftime("%d-%m-%Y_%H-%M-%S")
     if kind == "document" and getattr(item, "file_name", None):
-        return sanitize_file_name(item.file_name)
+        return _document_file_name(item.file_name, message)
 
     extension = _extension(kind, item)
     prefix = "photo" if kind == "photo" else ("animation" if kind == "animation" else kind)
@@ -81,7 +110,22 @@ def sanitize_file_name(value: str) -> str:
     value = value.strip().replace("/", "_").replace("\\", "_")
     value = re.sub(r"[\x00-\x1f]+", "", value)
     value = re.sub(r"\s+", " ", value)
-    return value.strip(" .") or "file"
+    return _truncate_file_name(value.strip(" .") or "file")
+
+
+def _document_file_name(value: str, message: Any) -> str:
+    sanitized = sanitize_file_name(value)
+    return _truncate_file_name(f"document_{message.message_id}_{sanitized}")
+
+
+def _truncate_file_name(value: str, max_length: int = DEFAULT_MAX_FILE_NAME_LENGTH) -> str:
+    if len(value) <= max_length:
+        return value
+    if "." not in value:
+        return value[:max_length]
+    stem, extension = value.rsplit(".", 1)
+    extension = "." + extension[:32]
+    return stem[: max_length - len(extension)] + extension
 
 
 def _add_media_json(result: dict[str, Any], kind: str, item: Any, relative_path: Path) -> None:
@@ -128,8 +172,12 @@ async def _download_thumbnail(
     thumb_relative = Path(relative_path.as_posix() + "_thumb.jpg")
     destination = archive_root / thumb_relative
     destination.parent.mkdir(parents=True, exist_ok=True)
-    telegram_file = await bot.get_file(thumbnail.file_id)
-    await bot.download_file(telegram_file.file_path, destination)
+    try:
+        telegram_file = await bot.get_file(thumbnail.file_id)
+        await bot.download_file(telegram_file.file_path, destination)
+    except Exception as exc:
+        logging.warning("Failed to download thumbnail for %s: %s", relative_path, exc)
+        return
     result["thumbnail"] = thumb_relative.as_posix()
     if getattr(thumbnail, "file_size", None) is not None:
         result["thumbnail_file_size"] = int(thumbnail.file_size)

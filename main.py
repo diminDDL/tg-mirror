@@ -21,6 +21,7 @@ load_dotenv()
 
 TOKEN = getenv("BOT_TOKEN")
 ARCHIVE_ROOT = getenv("ARCHIVE_ROOT", "./archive")
+MAX_MEDIA_BYTES = int(getenv("MAX_MEDIA_BYTES", "0") or "0")
 
 dp = Dispatcher()
 archive_config = load_config(CONFIG_PATH, ARCHIVE_ROOT)
@@ -51,7 +52,7 @@ async def archive_message(message: Message, bot: Bot) -> None:
     store = stores[channel.channel_id]
     async with locks[channel.channel_id]:
         archive = store.load(channel.display_name)
-        media = await download_message_media(bot, message, store.root)
+        media = await download_message_media(bot, message, store.root, MAX_MEDIA_BYTES)
         export_message = message_to_export(message, channel, media)
         archive.upsert_message(export_message)
         store.save(archive)

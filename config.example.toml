@@ -2,4 +2,6 @@
 id = -1001234567890
 name = "My Channel"
 # Optional. Relative to ARCHIVE_ROOT. If omitted, the folder becomes "my-channel".
+# In Docker, this is also the container path suffix under /archive.
+# For example, path = "channel-a" writes to /archive/channel-a.
 # path = "custom-folder-name"

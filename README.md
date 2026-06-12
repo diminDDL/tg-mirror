@@ -37,7 +37,7 @@ cp .env.example .env
 nano .env
 ```
 
-Set `BOT_TOKEN` to the token from BotFather. `ARCHIVE_ROOT` is optional and defaults to `./archive`.
+Set `BOT_TOKEN` to the token from BotFather. `ARCHIVE_ROOT` is optional and defaults to `./archive`. `MAX_MEDIA_BYTES` is optional; leave it at `0` for unlimited downloads or set a byte limit to skip oversized media.
 
 3. Create the channel config:
 
@@ -84,8 +84,45 @@ Compose uses:
 - `./archive` bind-mounted at `/archive`.
 - `ARCHIVE_ROOT=/archive` inside the container.
 - The container runs as `${UID:-1000}:${GID:-1000}` to avoid root-owned archive files on typical Linux hosts.
+- The container root filesystem is read-only, has Linux capabilities dropped, and can only write to `/archive` plus a temporary `/tmp`.
 
 The local `./archive` folder remains outside Docker and can be backed up, browsed, or bind-mounted elsewhere later.
+
+### Per-Channel Bind Mounts
+
+Docker mounts are configured before the bot reads `config.toml`, so TOML cannot create Docker bind mounts by itself. The pattern is:
+
+1. Set stable per-channel `path` values in `config.toml`.
+2. Bind mount those exact container subfolders with Compose.
+
+Example `config.toml`:
+
+```toml
+[[channels]]
+id = -1001111111111
+name = "Channel A"
+path = "channel-a"
+
+[[channels]]
+id = -1002222222222
+name = "Channel B"
+path = "channel-b"
+```
+
+The main `./archive:/archive` mount can stay as the fallback for all other channels, while selected channel folders are mounted separately:
+
+```yaml
+services:
+  tg-mirror:
+    volumes:
+      - ./archive:/archive
+      - /example/path/A:/archive/channel-a
+      - /example/path/B:/archive/channel-b
+```
+
+Commented examples are included in `docker-compose.yml`; edit those host paths directly when you want per-channel mounts.
+
+Those child mounts shadow only the matching channel folders, such as `/archive/channel-a` and `/archive/channel-b`; everything else under `/archive` still goes to the normal `./archive` bind mount.
 
 ## Supported Content
 

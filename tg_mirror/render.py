@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import tempfile
 from typing import Any
+from urllib.parse import urlparse
 
 from tg_mirror.archive import Archive
 
@@ -57,6 +58,7 @@ def _render_message(message: dict[str, Any]) -> str:
     date = escape(str(message.get("date", "")))
     forwarded = _render_forwarded(message)
     media = _render_media(message)
+    media_status = _render_media_status(message)
     unsupported = _render_unsupported(message)
     text = _render_text(message.get("text_entities"), message.get("text", ""))
     signature = _tag("div", escape(str(message["author"])), "signature") if message.get("author") else ""
@@ -69,6 +71,7 @@ def _render_message(message: dict[str, Any]) -> str:
         <div class="from_name">{title}</div>
         {forwarded}
         {media}
+        {media_status}
         {unsupported}
         {text}
         {signature}
@@ -111,6 +114,19 @@ def _render_unsupported(message: dict[str, Any]) -> str:
     return _tag("div", f"Unsupported content archived as metadata: {label}", "meta")
 
 
+def _render_media_status(message: dict[str, Any]) -> str:
+    reason = message.get("media_download_skipped")
+    if not reason:
+        return ""
+    details = escape(str(reason).replace("_", " "))
+    if message.get("file_size") and message.get("max_media_bytes"):
+        details += (
+            f" ({int(message['file_size'])} bytes exceeds "
+            f"{int(message['max_media_bytes'])} bytes)"
+        )
+    return _tag("div", f"Media not downloaded: {details}", "meta")
+
+
 def _render_text(entities: Any, fallback: Any) -> str:
     parts = entities if isinstance(entities, list) else []
     if not parts:
@@ -133,7 +149,7 @@ def _render_entity(entity: Any) -> str:
     text = escape(str(entity.get("text", "")))
     entity_type = entity.get("type")
     if entity_type in {"link", "url", "text_link"}:
-        href = escape(str(entity.get("href") or entity.get("text") or "#"))
+        href = escape(_safe_href(str(entity.get("href") or entity.get("text") or "#")))
         return f'<a href="{href}">{text}</a>'
     if entity_type == "mention":
         href = escape("https://t.me/" + str(entity.get("text", "")).lstrip("@"))
@@ -145,6 +161,13 @@ def _render_entity(entity: Any) -> str:
     if entity_type == "code":
         return f"<code>{text}</code>"
     return text
+
+
+def _safe_href(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme.lower() in {"http", "https", "tg", "mailto"}:
+        return value
+    return "#"
 
 
 def _tag(name: str, content: str, class_name: str) -> str:

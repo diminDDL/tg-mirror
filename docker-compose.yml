@@ -4,6 +4,11 @@ services:
     build: .
     user: "${UID:-1000}:${GID:-1000}"
     restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - .env
     environment:
@@ -11,3 +16,14 @@ services:
     volumes:
       - ./config.toml:/app/config.toml:ro
       - ./archive:/archive
+      # Optional per-channel bind mounts.
+      # First set matching `path` values in config.toml, for example:
+      #   [[channels]]
+      #   id = -1001111111111
+      #   name = "Channel A"
+      #   path = "channel-a"
+      # Then uncomment and edit host paths below:
+      # - /example/path/A:/archive/channel-a
+      # - /example/path/B:/archive/channel-b
+    tmpfs:
+      - /tmp
