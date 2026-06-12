@@ -68,14 +68,25 @@ source .env
 python main.py
 ```
 
-## Supported MVP Content
+## Docker Compose
 
-The bot archives text, captions, photos, videos, animations/GIFs, documents, stickers, forwards when Telegram exposes the metadata, replies, edits, and media group IDs. Unsupported message features should still appear as a message entry in `result.json` and `messages.html` instead of stopping the archive.
-
-## Development
-
-Run the offline test suite with:
+The bot can also run with Docker Compose while keeping the archive on the host:
 
 ```bash
-python -m unittest discover -s tests
+mkdir -p archive
+docker compose up --build
 ```
+
+Compose uses:
+
+- `.env` for `BOT_TOKEN`.
+- `./config.toml` mounted read-only at `/app/config.toml`.
+- `./archive` bind-mounted at `/archive`.
+- `ARCHIVE_ROOT=/archive` inside the container.
+- The container runs as `${UID:-1000}:${GID:-1000}` to avoid root-owned archive files on typical Linux hosts.
+
+The local `./archive` folder remains outside Docker and can be backed up, browsed, or bind-mounted elsewhere later.
+
+## Supported Content
+
+The bot archives text, captions, photos, videos, animations/GIFs, documents, stickers, forwards when Telegram exposes the metadata, replies, edits, and media group IDs. Unsupported message features should still appear as a message entry in `result.json` and `messages.html` instead of stopping the archive.

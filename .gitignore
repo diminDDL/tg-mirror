@@ -217,13 +217,13 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# dotenv
 .env
 
 # dotfiles in general
 .*
 !.gitignore
 !.gitkeep
+!.dockerignore
 
 # Config files
 config.toml
