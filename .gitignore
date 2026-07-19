@@ -233,3 +233,4 @@ archive/*
 
 # Testing stuff
 tests/*
+log.txt

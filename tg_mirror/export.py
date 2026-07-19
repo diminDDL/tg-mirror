@@ -13,11 +13,12 @@ def message_to_export(
 ) -> dict[str, Any]:
     media = media or {}
     text = _message_text(message)
+    message_date = _as_datetime(message.date)
     exported: dict[str, Any] = {
         "id": int(message.message_id),
         "type": "message",
-        "date": _format_datetime(message.date),
-        "date_unixtime": str(int(message.date.timestamp())),
+        "date": _format_datetime(message_date),
+        "date_unixtime": str(int(message_date.timestamp())),
         "from": channel.display_name,
         "from_id": f"channel{channel.channel_id}",
         "text": _export_text(text, _message_entities(message)),
@@ -25,8 +26,9 @@ def message_to_export(
     }
 
     if getattr(message, "edit_date", None):
-        exported["edited"] = _format_datetime(message.edit_date)
-        exported["edited_unixtime"] = str(int(message.edit_date.timestamp()))
+        edit_date = _as_datetime(message.edit_date)
+        exported["edited"] = _format_datetime(edit_date)
+        exported["edited_unixtime"] = str(int(edit_date.timestamp()))
 
     if getattr(message, "author_signature", None):
         exported["author"] = message.author_signature
@@ -54,6 +56,14 @@ def _message_text(message: Any) -> str:
 def _message_entities(message: Any) -> list[Any]:
     entities = getattr(message, "entities", None) or getattr(message, "caption_entities", None)
     return list(entities or [])
+
+
+def _as_datetime(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(value, tz=timezone.utc)
+    raise TypeError(f"Expected datetime or Unix timestamp, got {type(value).__name__}")
 
 
 def _format_datetime(value: datetime) -> str:

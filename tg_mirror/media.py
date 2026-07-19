@@ -58,13 +58,26 @@ async def download_message_media(
         await bot.download_file(telegram_file.file_path, destination)
     except Exception as exc:
         logging.warning("Failed to download %s for message %s: %s", kind, message.message_id, exc)
-        result.pop("photo", None)
-        result.pop("file", None)
-        result["media_download_skipped"] = "download_failed"
+        reason = "telegram_file_too_large" if _is_file_too_large_error(exc) else "download_failed"
+        _mark_download_skipped(result, kind, reason)
         return result
 
     await _download_thumbnail(bot, item, archive_root, relative_path, result)
     return result
+
+
+def _mark_download_skipped(result: dict[str, Any], kind: str, reason: str) -> None:
+    result.pop("photo", None)
+    result.pop("file", None)
+    result["media_type"] = kind
+    result["media_download_skipped"] = reason
+    if "file_size" not in result and "photo_file_size" in result:
+        result["file_size"] = result["photo_file_size"]
+
+
+def _is_file_too_large_error(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return "file is too big" in message or "file is too large" in message
 
 
 def _pick_media(message: Any) -> tuple[str, Any] | None:
